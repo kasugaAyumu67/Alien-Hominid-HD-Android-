@@ -82,7 +82,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 v.put(android.provider.MediaStore.Downloads.MIME_TYPE, "text/plain");
                 v.put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS);
                 android.net.Uri uri = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-                if (uri == null) return;
+                if (uri == null) {
+                    Toast.makeText(this, "Log: no se pudo crear " + name, Toast.LENGTH_LONG).show();
+                    return;
+                }
                 pfd = getContentResolver().openFileDescriptor(uri, "w");
             } else {
                 java.io.File f = new java.io.File(getExternalFilesDir(null), name);
@@ -90,8 +93,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                         | android.os.ParcelFileDescriptor.MODE_WRITE_ONLY | android.os.ParcelFileDescriptor.MODE_TRUNCATE);
             }
             if (pfd != null) GameBridge.nativeSetLogFd(pfd.detachFd());
+            Toast.makeText(this, "Log: " + name + (android.os.Build.VERSION.SDK_INT >= 29 ? " (Descargas)"
+                    : " (carpeta de la app)"), Toast.LENGTH_LONG).show();
         } catch (Exception e) {
             android.util.Log.e("ahhd", "log file: " + e);
+            Toast.makeText(this, "Log error: " + e, Toast.LENGTH_LONG).show();
         }
     }
 
