@@ -1,0 +1,16 @@
+{
+  "_comment": "Medido del PNG de layout del usuario (2772x1280). Anclas: L/R/B = distancia desde el borde. Pausa sin posición en el layout: ubicación provisional.",
+  "reference": {"w": 2772, "h": 1280},
+  "controls": [
+    {"id": "joystick_base", "anchor": "BL", "x": 93,   "y": 797,  "w": 450, "h": 412, "round": true},
+    {"id": "joystick_knob", "anchor": "BL", "x": 190,  "y": 869,  "w": 275, "h": 269, "round": true},
+    {"id": "roll_l",        "anchor": "BL", "x": 23,   "y": 690,  "w": 315, "h": 189},
+    {"id": "roll_r",        "anchor": "BR", "x": 2434, "y": 690,  "w": 315, "h": 189},
+    {"id": "square_disparar", "anchor": "BR", "x": 2268, "y": 812, "w": 252, "h": 254, "button": "SQUARE"},
+    {"id": "circle_granada",  "anchor": "BR", "x": 2524, "y": 828, "w": 128, "h": 128, "button": "CIRCLE"},
+    {"id": "cross_saltar",    "anchor": "BR", "x": 2434, "y": 963, "w": 253, "h": 254, "button": "CROSS"},
+    {"id": "triangle_cavar",  "anchor": "BR", "x": 2225, "y": 1029, "w": 205, "h": 205, "button": "TRIANGLE"},
+    {"id": "start_pausa",     "anchor": "TR", "x": 0,    "y": 0,    "w": 0,   "h": 0, "button": "START", "provisional": true}
+  ],
+  "hud_counter": {"anchor": "TR", "x": 2610, "y": 45, "w": 135, "h": 125}
+}
