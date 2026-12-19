@@ -17,10 +17,16 @@
 #define LOG_TAG "ahhd"
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
 
+// the engine's log lines (ah_log) go to logcat as "ahhd"
+static void engine_log(const char *line) {
+    __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "%s", line);
+}
+
 int ah_run(void);   // engine/ah_main.c
 int ah_take_menu_requests(int hide_now);   // engine/ah_host.c: the settings page's two rows
 extern int ah_native_w, ah_native_h;
 extern void (*ah_set_aspect)(float aspect);
+extern void (*ah_log)(const char *line);
 
 static ANativeWindow *g_window;
 static EGLDisplay g_dpy = EGL_NO_DISPLAY;
@@ -77,6 +83,7 @@ static void *engine_thread(void *arg) {
     if (egl_setup()) {
         gl_set_swap(swap_buffers);
         ah_set_aspect = set_aspect;
+        ah_log = engine_log;
         gl_init();
         if (chdir(g_dir) != 0) LOGE("can't enter %s", g_dir);
         ah_run();   // returns when the game quits (or the Android side asks it to)

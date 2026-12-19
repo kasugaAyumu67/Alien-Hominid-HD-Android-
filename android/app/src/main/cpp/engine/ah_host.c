@@ -870,10 +870,14 @@ static AsVal on_toggle_hide(AsVm *vm, AsVal this_, int argc, AsVal *argv) {
 
 static AsVal settings_build(AsVm *vm, AsVal this_, int argc, AsVal *argv) {
     AsVal r = as_call(vm, settings_orig, this_, argc, argv);
+    if (ah_log) ah_log("settings page built");
     if (this_.t != V_OBJ) return r;
     AsVal main = as_get(vm, this_, as_atom(vm, "main"));
     AsVal add = as_get(vm, this_, as_atom(vm, "f_AddGenericMenuItem"));
-    if (main.t != V_OBJ || add.t != V_OBJ) return r;   // not the page we know: leave it alone
+    if (main.t != V_OBJ || add.t != V_OBJ) {   // not the page we know: leave it alone
+        if (ah_log) ah_log("settings page: no main or f_AddGenericMenuItem");
+        return r;
+    }
     int n = (int)as_tonum(vm, as_get(vm, main, as_atom(vm, "numitems")));
     AsVal args[5];
     args[0] = as_strv(as_atom(vm, "menuitem1"));
@@ -906,6 +910,7 @@ static void install_settings_wrapper(AsVm *vm) {
     as_set(vm, self, as_atom(vm, "f_BuildSettingsMenu"),
            as_get(vm, as_objv(vm->global), as_atom(vm, "__ah_settings_build")));
     settings_wrapped_for = ov;
+    if (ah_log) ah_log("settings page wrapped");
 }
 
 // Polled by the front end each frame. hide_now: the current hide-touch setting, shown in the
