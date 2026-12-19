@@ -871,9 +871,12 @@ static AsVal on_toggle_hide(AsVm *vm, AsVal this_, int argc, AsVal *argv) {
 static AsVal settings_build(AsVm *vm, AsVal this_, int argc, AsVal *argv) {
     AsVal r = as_call(vm, settings_orig, this_, argc, argv);
     if (ah_log) ah_log("settings page built");
-    if (this_.t != V_OBJ) return r;
-    AsVal main = as_get(vm, this_, as_atom(vm, "main"));
-    AsVal add = as_get(vm, this_, as_atom(vm, "f_AddGenericMenuItem"));
+    // The page reads `main` and f_AddGenericMenuItem from its movie's scope (the overlay),
+    // not from the object it was called on.
+    if (!vm->overlay) return r;
+    AsVal scope = as_objv(&vm->overlay->obj);
+    AsVal main = as_get(vm, scope, as_atom(vm, "main"));
+    AsVal add = as_get(vm, scope, as_atom(vm, "f_AddGenericMenuItem"));
     if (main.t != V_OBJ || add.t != V_OBJ) {   // not the page we know: leave it alone
         if (ah_log) ah_log("settings page: no main or f_AddGenericMenuItem");
         return r;
@@ -885,12 +888,12 @@ static AsVal settings_build(AsVm *vm, AsVal this_, int argc, AsVal *argv) {
     args[4] = as_num(n + 2);
     args[1] = as_num(TXT_EDIT_TOUCH);
     args[3] = as_num(n + 1);
-    AsVal row = as_call(vm, add, this_, 5, args);
+    AsVal row = as_call(vm, add, scope, 5, args);
     if (row.t == V_OBJ)
         as_set(vm, row, as_atom(vm, "fp_Select"), as_get(vm, as_objv(vm->global), as_atom(vm, "__ah_on_edit_touch")));
     args[1] = as_num(TXT_HIDE_TOUCH);
     args[3] = as_num(n + 2);
-    row = as_call(vm, add, this_, 5, args);
+    row = as_call(vm, add, scope, 5, args);
     if (row.t == V_OBJ)
         as_set(vm, row, as_atom(vm, "fp_Select"), as_get(vm, as_objv(vm->global), as_atom(vm, "__ah_on_toggle_hide")));
     as_set(vm, main, as_atom(vm, "numitems"), as_num(n + 2));
