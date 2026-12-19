@@ -32,6 +32,25 @@ extern AsMc *ah_unlock_layer;   // the unlock banners, drawn over the game
 extern int ah_paused;
 int ah_port_active(AsVm *vm, int port);   // g_bPort<n>Active for a 0-based port: 1/0, or -1 never set
 int ah_in_level(void);   // a story level or challenge is running (START pauses, SELECT is its start key)
+
+// KEY BINDINGS (gamepad). The combat actions, in this order: jump, shoot, grenade, interact,
+// roll_left, roll_right. Each holds the pad button bit that drives it (0 = unbound); the pad
+// mapping in ah_main.c reads these. Defaults are the Vita's (ah_default_pad).
+#define AH_ACT_COUNT 6
+extern unsigned ah_action_pad[AH_ACT_COUNT];
+extern const unsigned ah_default_pad[AH_ACT_COUNT];
+// The buttons that can be bound, and the key code each reads as while KEY BINDINGS is
+// capturing (ah_listening_for_key): AH_PAD_KEY_BASE + index into ah_bindable_pad.
+extern const unsigned ah_bindable_pad[6];
+#define AH_PAD_KEY_BASE 240
+extern int ah_listening_for_key;
+// Vita pad bits (the same values as SCE_CTRL_*).
+#define AH_PAD_CROSS 0x4000
+#define AH_PAD_CIRCLE 0x2000
+#define AH_PAD_TRIANGLE 0x1000
+#define AH_PAD_SQUARE 0x8000
+#define AH_PAD_LTRIGGER 0x100
+#define AH_PAD_RTRIGGER 0x200
 extern float ah_background_alpha;
 // sound, set by the front end: pause/resume music, volumes 0..1 (negative: unchanged),
 // stop every sound effect

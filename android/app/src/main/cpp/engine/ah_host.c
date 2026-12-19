@@ -47,8 +47,6 @@ LOGGED(MenuAchievements, as_undef())
 LOGGED(MenuMultiplayer, as_undef())
 LOGGED(MenuReturnToArcade, as_undef())
 LOGGED(MenuUnlockFullGame, as_undef())
-LOGGED(ListenForKeyBinding, as_undef())
-LOGGED(ResetKeyBindings, as_undef())
 
 #define ARG(i) ((i) < argc ? argv[i] : as_undef())
 
@@ -874,6 +872,113 @@ static const char *swf_text(AsVm *vm, int n) {
     return texts[n];
 }
 
+// ---- KEY BINDINGS -------------------------------------------------------------------
+// KEY BINDINGS asks for a key with ListenForKeyBinding. The script's own GetLastKey polls
+// Key.isDown over codes 1-255 and returns the first key that went down; on Android the only
+// keys the game reads are the pad's (ah_main.c sets them while listening), so the bindable
+// keys are the pad buttons. SetKeyBinding(s_action, column, code) then stores the button.
+// Keyboard and mouse have no path into the game on Android, so those answers are ignored.
+// Bindings are kept in bindings.cfg under the data folder.
+const unsigned ah_default_pad[AH_ACT_COUNT] = {AH_PAD_CROSS, AH_PAD_SQUARE, AH_PAD_CIRCLE,
+                                               AH_PAD_TRIANGLE, AH_PAD_LTRIGGER, AH_PAD_RTRIGGER};
+const unsigned ah_bindable_pad[6] = {AH_PAD_CROSS, AH_PAD_CIRCLE, AH_PAD_SQUARE,
+                                     AH_PAD_TRIANGLE, AH_PAD_LTRIGGER, AH_PAD_RTRIGGER};
+unsigned ah_action_pad[AH_ACT_COUNT];
+int ah_listening_for_key;
+static const char *const BIND_ACTIONS[AH_ACT_COUNT] = {"jump", "shoot", "grenade", "interact",
+                                                       "roll_left", "roll_right"};
+
+static int bindable(unsigned bit) {
+    for (int i = 0; i < 6; i++)
+        if (ah_bindable_pad[i] == bit) return 1;
+    return 0;
+}
+
+static int action_index(const char *name) {
+    for (int a = 0; a < AH_ACT_COUNT; a++)
+        if (!strcmp(name, BIND_ACTIONS[a])) return a;
+    return -1;
+}
+
+// the button's name in the game's glyph clip (see GetInputBinding)
+static const char *pad_glyph(unsigned bit) {
+    switch (bit) {
+    case AH_PAD_CROSS: return "x";
+    case AH_PAD_CIRCLE: return "circle";
+    case AH_PAD_SQUARE: return "square";
+    case AH_PAD_TRIANGLE: return "triangle";
+    case AH_PAD_LTRIGGER: return "l1";
+    case AH_PAD_RTRIGGER: return "r1";
+    }
+    return NULL;
+}
+
+static void bindings_defaults(void) {
+    memcpy(ah_action_pad, ah_default_pad, sizeof ah_action_pad);
+}
+
+static void bindings_save(void) {
+    char path[300];
+    snprintf(path, sizeof path, "%sbindings.cfg", ah_data_dir);
+    FILE *f = fopen(path, "w");
+    if (!f) return;
+    for (int a = 0; a < AH_ACT_COUNT; a++) fprintf(f, "%s %u\n", BIND_ACTIONS[a], ah_action_pad[a]);
+    fclose(f);
+}
+
+static void bindings_load(void) {
+    bindings_defaults();
+    char path[300];
+    snprintf(path, sizeof path, "%sbindings.cfg", ah_data_dir);
+    FILE *f = fopen(path, "r");
+    if (!f) return;
+    char name[32];
+    unsigned bit;
+    while (fscanf(f, "%31s %u", name, &bit) == 2) {
+        int a = action_index(name);
+        if (a >= 0 && (bit == 0 || bindable(bit))) ah_action_pad[a] = bit;
+    }
+    fclose(f);
+}
+
+static AsVal ListenForKeyBinding(AsVm *vm, AsVal this_, int argc, AsVal *argv) {
+    (void)vm; (void)this_; (void)argc; (void)argv;
+    ah_listening_for_key = 1;
+    return as_undef();
+}
+
+static AsVal GetLastMouseButton(AsVm *vm, AsVal this_, int argc, AsVal *argv) {
+    (void)vm; (void)this_; (void)argc; (void)argv;
+    return as_num(-1);   // no mouse on Android: -1 is "none"
+}
+
+// SetKeyBinding(s_action, column, code): argv[0] is the action, argv[2] the key (0 clears it).
+static AsVal SetKeyBinding(AsVm *vm, AsVal this_, int argc, AsVal *argv) {
+    (void)this_;
+    ah_listening_for_key = 0;
+    if (argc < 3) return as_undef();
+    int a = action_index(as_tostr(vm, argv[0])->s);
+    if (a < 0) return as_undef();
+    int code = (int)as_tonum(vm, argv[2]);
+    unsigned bit = 0;
+    if (code >= AH_PAD_KEY_BASE && code < AH_PAD_KEY_BASE + 6) bit = ah_bindable_pad[code - AH_PAD_KEY_BASE];
+    else if (code != 0) return as_undef();   // a keyboard key: not read on Android
+    if (bit)   // one action per button: the button moves from whatever had it
+        for (int i = 0; i < AH_ACT_COUNT; i++)
+            if (ah_action_pad[i] == bit) ah_action_pad[i] = 0;
+    ah_action_pad[a] = bit;
+    bindings_save();
+    return as_undef();
+}
+
+static AsVal ResetKeyBindings(AsVm *vm, AsVal this_, int argc, AsVal *argv) {
+    (void)vm; (void)this_; (void)argc; (void)argv;
+    ah_listening_for_key = 0;
+    bindings_defaults();
+    bindings_save();
+    return as_undef();
+}
+
 // GetInputBinding(b): which button an action is on, for the button glyphs. b.s_action is the
 // action ("menu_select", "jump"...); the answer goes in b.s_device and b.s_button, which
 // pick a frame of the game's own glyph clip ("ps4_x"). The PS4 glyphs match the Vita's face
@@ -894,6 +999,8 @@ static AsVal GetInputBinding(AsVm *vm, AsVal this_, int argc, AsVal *argv) {
     if (!strcmp(action, "start") && ah_in_level()) action = "select";   // see ah_in_level
     for (size_t i = 0; i < sizeof VITA_BUTTONS / sizeof *VITA_BUTTONS; i++)
         if (!strcmp(action, VITA_BUTTONS[i][0])) button = VITA_BUTTONS[i][1];
+    int a = action_index(action);
+    if (a >= 0 && pad_glyph(ah_action_pad[a])) button = pad_glyph(ah_action_pad[a]);   // the player's binding
     if (!button) {
         log_call(vm, "GetInputBinding (unknown action)", 1, &argv[0]);
         if (ah_log) ah_log(action);
@@ -1149,6 +1256,7 @@ static AsVal ChangeVideoSettings(AsVm *vm, AsVal this_, int argc, AsVal *argv) {
 
 void ah_host_init(AsVm *vm) {
     load_video();
+    bindings_load();
     AsObj *g = vm->global;
     // The exe runs every movie as the console build: console_version is true everywhere (the
     // levels then take the game's real paths, pause.pak skips its Flash-test stubs). The
@@ -1182,7 +1290,7 @@ void ah_host_init(AsVm *vm) {
     DEF(GetPrimaryUserPort); DEF(CreateLocalGame); DEF(CancelGame); DEF(StopControllerPairing);
     DEF(ShowSignInScreen); DEF(QuitTo); DEF(EndingAttract); DEF(MenuAchievements); DEF(MenuMultiplayer);
     DEF(MenuReturnToArcade); DEF(MenuUnlockFullGame); DEF(LoginToOnlineAccount); DEF(IsPlayerOnline); DEF(ahScoresOnline); DEF(UpdateLeaderboard); DEF(MenuLeaderboards); DEF(ahTF); DEF(ListenForKeyBinding);
-    DEF(ResetKeyBindings); DEF(ChangeVideoSettings); DEF(GetAvailableVideoModes); DEF(GetCurrentVideoSettings); DEF(SetMusicVolume); DEF(SetSfxVolume); DEF(GetMusicVolume); DEF(GetSfxVolume); DEF(PauseMusic); DEF(SetTextToGamerTag); DEF(f_SetLoadingLevelText); DEF(DisplayUnlock);
+    DEF(ResetKeyBindings); DEF(SetKeyBinding); DEF(GetLastMouseButton); DEF(ChangeVideoSettings); DEF(GetAvailableVideoModes); DEF(GetCurrentVideoSettings); DEF(SetMusicVolume); DEF(SetSfxVolume); DEF(GetMusicVolume); DEF(GetSfxVolume); DEF(PauseMusic); DEF(SetTextToGamerTag); DEF(f_SetLoadingLevelText); DEF(DisplayUnlock);
     DEF(f_PDALoadLevelArray); DEF(f_PDALoadLiveLevelArray); DEF(f_PDAGetNumLiveLevelsInPack); DEF(f_PDAGetNumLivePacks);
     DEF(f_PDALiveLevelIndexToPublisherId); DEF(f_PDAGetLiveLevelName); DEF(f_PDASetLevelBoxText); DEF(f_SetCreditText);
 #undef DEF

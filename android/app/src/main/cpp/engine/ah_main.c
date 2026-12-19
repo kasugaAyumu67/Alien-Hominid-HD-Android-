@@ -338,12 +338,15 @@ static void map_pad(const SceCtrlData *pad, int port, int menu, int select_ok) {
         if (up) cc_keys[K_UP] = 1;
         if (down) cc_keys[K_DOWN] = 1;
     }
-    if (b & SCE_CTRL_CROSS) cc_keys[k->jump] = cc_keys[k->accept] = 1;
-    if (b & SCE_CTRL_SQUARE) cc_keys[k->shoot] = 1;
-    if (b & SCE_CTRL_CIRCLE) cc_keys[k->grenade] = cc_keys[k->back] = 1;
-    if (b & SCE_CTRL_TRIANGLE) cc_keys[k->interact] = 1;
-    if (b & SCE_CTRL_LTRIGGER) cc_keys[k->roll_left] = 1;
-    if (b & SCE_CTRL_RTRIGGER) cc_keys[k->roll_right] = 1;
+    // menus: Cross accepts and Circle backs, whatever the player binds
+    if (b & SCE_CTRL_CROSS) cc_keys[k->accept] = 1;
+    if (b & SCE_CTRL_CIRCLE) cc_keys[k->back] = 1;
+    // the combat actions: player 1's KEY BINDINGS, the Vita's buttons for player 2
+    const int action_keys[AH_ACT_COUNT] = {k->jump, k->shoot, k->grenade, k->interact, k->roll_left, k->roll_right};
+    for (int a = 0; a < AH_ACT_COUNT; a++) {
+        unsigned bit = port == 0 ? ah_action_pad[a] : ah_default_pad[a];
+        if (bit && (b & bit)) cc_keys[action_keys[a]] = 1;
+    }
     if (b & SCE_CTRL_START) cc_keys[k->start] = 1;
     if (port && select_ok && (b & SCE_CTRL_SELECT)) cc_keys[k->select] = 1;
 }
@@ -510,6 +513,9 @@ int ah_run(void) {
         int level = ah_in_level() && !vm->overlay;
         memset(cc_keys, 0, sizeof cc_keys);
         if (!debug) map_pad(&pad, 0, !level, 0);
+        if (ah_listening_for_key)   // KEY BINDINGS is waiting: each pad button reads as a key
+            for (int i = 0; i < 6; i++)
+                if (pad.buttons & ah_bindable_pad[i]) cc_keys[AH_PAD_KEY_BASE + i] = 1;
         // player 2's d-pad works the shared menu arrows, except in player 1's pause menu
         int p1_paused = ah_paused && as_tonum(vm, cc_flash_global(vm, "g_nPausePlayer")) == 0;
         map_pad(&pad2, 1, !level && !p1_paused, vm->overlay != NULL);   // 54 only in a menu layer
