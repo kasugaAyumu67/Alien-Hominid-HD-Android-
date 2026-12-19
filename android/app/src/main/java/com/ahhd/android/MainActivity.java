@@ -63,9 +63,36 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        openLogFile();
         hideSystemUi();
         if (DataImporter.isReady(this)) showGame();
         else showImport();
+    }
+
+    // The engine's log lines go to a new file per session: ahhd-log-<date>.txt in Downloads
+    // (MediaStore, Android 10+) or the app's own files folder on older versions.
+    private void openLogFile() {
+        try {
+            String name = "ahhd-log-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US)
+                    .format(new java.util.Date()) + ".txt";
+            android.os.ParcelFileDescriptor pfd;
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                android.content.ContentValues v = new android.content.ContentValues();
+                v.put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name);
+                v.put(android.provider.MediaStore.Downloads.MIME_TYPE, "text/plain");
+                v.put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS);
+                android.net.Uri uri = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                if (uri == null) return;
+                pfd = getContentResolver().openFileDescriptor(uri, "w");
+            } else {
+                java.io.File f = new java.io.File(getExternalFilesDir(null), name);
+                pfd = android.os.ParcelFileDescriptor.open(f, android.os.ParcelFileDescriptor.MODE_CREATE
+                        | android.os.ParcelFileDescriptor.MODE_WRITE_ONLY | android.os.ParcelFileDescriptor.MODE_TRUNCATE);
+            }
+            if (pfd != null) GameBridge.nativeSetLogFd(pfd.detachFd());
+        } catch (Exception e) {
+            android.util.Log.e("ahhd", "log file: " + e);
+        }
     }
 
     @Override

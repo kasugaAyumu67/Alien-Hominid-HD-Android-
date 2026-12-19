@@ -18,8 +18,14 @@
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
 
 // the engine's log lines (ah_log) go to logcat as "ahhd"
+static int log_fd = -1;   // the session's log file (Downloads), set by the Android side
+
 static void engine_log(const char *line) {
     __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "%s", line);
+    if (log_fd >= 0) {
+        size_t n = strlen(line);
+        if (write(log_fd, line, n) >= 0) (void)!write(log_fd, "\n", 1);
+    }
 }
 
 int ah_run(void);   // engine/ah_main.c
@@ -139,4 +145,11 @@ Java_com_ahhd_android_GameBridge_nativeTakeMenuRequests(JNIEnv *env, jclass cls,
     (void)env;
     (void)cls;
     return ah_take_menu_requests(hideNow);
+}
+
+JNIEXPORT void JNICALL
+Java_com_ahhd_android_GameBridge_nativeSetLogFd(JNIEnv *env, jclass cls, jint fd) {
+    (void)env;
+    (void)cls;
+    log_fd = fd;
 }
