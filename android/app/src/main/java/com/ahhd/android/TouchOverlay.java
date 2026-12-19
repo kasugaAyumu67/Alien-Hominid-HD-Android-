@@ -59,7 +59,6 @@ public final class TouchOverlay extends View {
             JSONArray arr = new JSONObject(sb.toString()).getJSONArray("controls");
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject o = arr.getJSONObject(i);
-                if (o.optBoolean("provisional", false)) continue;
                 Control c = new Control();
                 c.id = o.getString("id");
                 String anchor = o.getString("anchor");
@@ -86,6 +85,7 @@ public final class TouchOverlay extends View {
                 case "circle_granada": c.art = getResources().getDrawable(R.drawable.ctrl_circle, null); break;
                 case "cross_saltar": c.art = getResources().getDrawable(R.drawable.ctrl_cross, null); break;
                 case "triangle_cavar": c.art = getResources().getDrawable(R.drawable.ctrl_triangle, null); break;
+                case "start_pausa": c.art = getResources().getDrawable(R.drawable.ctrl_pause, null); break;
                 default: break;
             }
         }
