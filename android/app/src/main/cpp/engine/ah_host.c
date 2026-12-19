@@ -868,6 +868,13 @@ static AsVal on_toggle_hide(AsVm *vm, AsVal this_, int argc, AsVal *argv) {
     return as_undef();
 }
 
+// The movie's own name first, then the globals (a scope lookup, as GetVariable does it).
+static AsVal scope_get(AsVm *vm, AsVal movie, const char *name) {
+    AsVal v = as_get(vm, movie, as_atom(vm, name));
+    if (v.t == V_OBJ) return v;
+    return as_get(vm, as_objv(vm->global), as_atom(vm, name));
+}
+
 static AsVal settings_build(AsVm *vm, AsVal this_, int argc, AsVal *argv) {
     AsVal r = as_call(vm, settings_orig, this_, argc, argv);
     if (ah_log) ah_log("settings page built");
@@ -875,10 +882,16 @@ static AsVal settings_build(AsVm *vm, AsVal this_, int argc, AsVal *argv) {
     // not from the object it was called on.
     if (!vm->overlay) return r;
     AsVal scope = as_objv(&vm->overlay->obj);
-    AsVal main = as_get(vm, scope, as_atom(vm, "main"));
-    AsVal add = as_get(vm, scope, as_atom(vm, "f_AddGenericMenuItem"));
+    // a name the movie doesn't hold may be a global (the page's GetVariable reads the scope)
+    AsVal main = scope_get(vm, scope, "main");
+    AsVal add = scope_get(vm, scope, "f_AddGenericMenuItem");
     if (main.t != V_OBJ || add.t != V_OBJ) {   // not the page we know: leave it alone
-        if (ah_log) ah_log("settings page: no main or f_AddGenericMenuItem");
+        if (ah_log) {
+            char line[96];
+            snprintf(line, sizeof line, "settings page: main %s, f_AddGenericMenuItem %s",
+                     main.t == V_OBJ ? "found" : "missing", add.t == V_OBJ ? "found" : "missing");
+            ah_log(line);
+        }
         return r;
     }
     int n = (int)as_tonum(vm, as_get(vm, main, as_atom(vm, "numitems")));
