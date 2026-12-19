@@ -64,7 +64,8 @@ static GLuint build_program(const char *vs, const char *fs) {
 }
 
 // ---- screen state -------------------------------------------------------------------
-static volatile int g_surf_w = 1, g_surf_h = 1, g_mode = GL_MODE_NATIVE;
+static volatile int g_surf_w = 1, g_surf_h = 1;
+static volatile float g_aspect;   // 0: the screen's own shape
 static int g_vp[4];          // the letterboxed viewport on the surface
 static float g_offx;        // the stage's left margin in stage pixels (ultrawide adds to both sides)
 static float g_proj[16];     // the projection for the current target
@@ -85,12 +86,7 @@ static void ortho(float *m, float l, float r, float b, float t) {
 // stretched. The viewport is the largest rectangle of that aspect inside the surface.
 static void compute_viewport(void) {
     float sw = (float)g_surf_w, sh = (float)g_surf_h;
-    float aspect;
-    switch (g_mode) {
-        case GL_MODE_16_9: aspect = 16.0f / 9.0f; break;
-        case GL_MODE_4_3: aspect = 4.0f / 3.0f; break;
-        default: aspect = sw / sh; break;   // native: the screen's own shape
-    }
+    float aspect = g_aspect > 0 ? g_aspect : sw / sh;
     float logical_w = VITA_SCREEN_H * aspect;
     g_offx = (logical_w - VITA_SCREEN_W) / 2.0f;
     float scale = sw / logical_w < sh / VITA_SCREEN_H ? sw / logical_w : sh / VITA_SCREEN_H;
@@ -101,11 +97,12 @@ static void compute_viewport(void) {
     g_vp[3] = vh;
 }
 
-void gl_set_surface(int width, int height, int mode) {
+void gl_set_surface(int width, int height) {
     g_surf_w = width > 0 ? width : 1;
     g_surf_h = height > 0 ? height : 1;
-    g_mode = mode;
 }
+
+void gl_set_aspect(float aspect) { g_aspect = aspect; }
 
 void gl_set_swap(void (*swap)(void)) { g_swap = swap; }
 

@@ -49,7 +49,6 @@ LOGGED(MenuReturnToArcade, as_undef())
 LOGGED(MenuUnlockFullGame, as_undef())
 LOGGED(ListenForKeyBinding, as_undef())
 LOGGED(ResetKeyBindings, as_undef())
-LOGGED(ChangeVideoSettings, as_undef())
 
 #define ARG(i) ((i) < argc ? argv[i] : as_undef())
 
@@ -1068,7 +1067,88 @@ static AsVal get_platform_type(AsVm *vm, AsVal this_, int argc, AsVal *argv) {
     return as_strv(as_atom(vm, "steam"));
 }
 
+// ---- VIDEO OPTIONS -----------------------------------------------------------------
+// The game's own resolution list is the port's aspect list: an entry's width x height sets
+// the shape of the picture, and the screen itself is not resized. The first entry is the
+// screen's own shape, so nothing is stretched or cropped unless the player picks another.
+int ah_native_w = 1920, ah_native_h = 1080;   // set by the platform: the screen at 1080 high
+void (*ah_set_aspect)(float aspect);          // the platform's picture shape; 0 = the screen's
+static int cur_w, cur_h;                      // 0: the screen's own shape (the default)
+static const int video_modes[][2] = {{0, 1080}, {2560, 1080}, {1920, 1080}, {1440, 1080}};
+
+static void apply_video(int w, int h) {
+    cur_w = w;
+    cur_h = h;
+    if (ah_set_aspect) ah_set_aspect(w > 0 && h > 0 ? (float)w / (float)h : 0.0f);
+}
+
+static void load_video(void) {
+    char path[300];
+    snprintf(path, sizeof path, "%svideo.cfg", ah_data_dir);
+    int w = 0, h = 0;
+    FILE *f = fopen(path, "r");
+    if (f) {
+        if (fscanf(f, "%d %d", &w, &h) != 2) w = h = 0;
+        fclose(f);
+    }
+    apply_video(w, h);
+}
+
+static void save_video(void) {
+    char path[300];
+    snprintf(path, sizeof path, "%svideo.cfg", ah_data_dir);
+    FILE *f = fopen(path, "w");
+    if (f) {
+        fprintf(f, "%d %d\n", cur_w, cur_h);
+        fclose(f);
+    }
+}
+
+static AsVal video_mode_obj(AsVm *vm, int w, int h) {
+    AsObj *o = as_obj_new(vm, OBJ_PLAIN, vm->object_proto);
+    as_set(vm, as_objv(o), as_atom(vm, "n_width"), as_num(w));
+    as_set(vm, as_objv(o), as_atom(vm, "n_height"), as_num(h));
+    as_set(vm, as_objv(o), as_atom(vm, "n_refresh_rate"), as_num(60));
+    return as_objv(o);
+}
+
+static AsVal GetAvailableVideoModes(AsVm *vm, AsVal this_, int argc, AsVal *argv) {
+    (void)this_; (void)argc; (void)argv;
+    AsObj *a = as_array_new(vm, 0);
+    for (int i = 0; i < (int)(sizeof video_modes / sizeof *video_modes); i++) {
+        int w = i == 0 ? ah_native_w : video_modes[i][0];
+        as_array_push(vm, a, video_mode_obj(vm, w, video_modes[i][1]));
+    }
+    return as_objv(a);
+}
+
+static AsVal GetCurrentVideoSettings(AsVm *vm, AsVal this_, int argc, AsVal *argv) {
+    (void)this_; (void)argc; (void)argv;
+    AsObj *o = as_obj_new(vm, OBJ_PLAIN, vm->object_proto);
+    as_set(vm, as_objv(o), as_atom(vm, "n_width"), as_num(cur_w > 0 ? cur_w : ah_native_w));
+    as_set(vm, as_objv(o), as_atom(vm, "n_height"), as_num(cur_w > 0 ? cur_h : ah_native_h));
+    as_set(vm, as_objv(o), as_atom(vm, "b_windowed"), as_bool(0));
+    as_set(vm, as_objv(o), as_atom(vm, "b_fullscreen"), as_bool(1));
+    as_set(vm, as_objv(o), as_atom(vm, "b_vsync"), as_bool(1));
+    as_set(vm, as_objv(o), as_atom(vm, "n_msaa"), as_num(4));
+    return as_objv(o);
+}
+
+// ChangeVideoSettings(n_width, n_height, ...): the rest (windowed, vsync, msaa) has no
+// meaning on a phone and is ignored.
+static AsVal ChangeVideoSettings(AsVm *vm, AsVal this_, int argc, AsVal *argv) {
+    (void)this_;
+    log_call(vm, "ChangeVideoSettings", argc, argv);
+    int w = (int)as_tonum(vm, ARG(0)), h = (int)as_tonum(vm, ARG(1));
+    if (w > 0 && h > 0) {
+        apply_video(w, h);
+        save_video();
+    }
+    return as_undef();
+}
+
 void ah_host_init(AsVm *vm) {
+    load_video();
     AsObj *g = vm->global;
     // The exe runs every movie as the console build: console_version is true everywhere (the
     // levels then take the game's real paths, pause.pak skips its Flash-test stubs). The
@@ -1102,7 +1182,7 @@ void ah_host_init(AsVm *vm) {
     DEF(GetPrimaryUserPort); DEF(CreateLocalGame); DEF(CancelGame); DEF(StopControllerPairing);
     DEF(ShowSignInScreen); DEF(QuitTo); DEF(EndingAttract); DEF(MenuAchievements); DEF(MenuMultiplayer);
     DEF(MenuReturnToArcade); DEF(MenuUnlockFullGame); DEF(LoginToOnlineAccount); DEF(IsPlayerOnline); DEF(ahScoresOnline); DEF(UpdateLeaderboard); DEF(MenuLeaderboards); DEF(ahTF); DEF(ListenForKeyBinding);
-    DEF(ResetKeyBindings); DEF(ChangeVideoSettings); DEF(SetMusicVolume); DEF(SetSfxVolume); DEF(GetMusicVolume); DEF(GetSfxVolume); DEF(PauseMusic); DEF(SetTextToGamerTag); DEF(f_SetLoadingLevelText); DEF(DisplayUnlock);
+    DEF(ResetKeyBindings); DEF(ChangeVideoSettings); DEF(GetAvailableVideoModes); DEF(GetCurrentVideoSettings); DEF(SetMusicVolume); DEF(SetSfxVolume); DEF(GetMusicVolume); DEF(GetSfxVolume); DEF(PauseMusic); DEF(SetTextToGamerTag); DEF(f_SetLoadingLevelText); DEF(DisplayUnlock);
     DEF(f_PDALoadLevelArray); DEF(f_PDALoadLiveLevelArray); DEF(f_PDAGetNumLiveLevelsInPack); DEF(f_PDAGetNumLivePacks);
     DEF(f_PDALiveLevelIndexToPublisherId); DEF(f_PDAGetLiveLevelName); DEF(f_PDASetLevelBoxText); DEF(f_SetCreditText);
 #undef DEF

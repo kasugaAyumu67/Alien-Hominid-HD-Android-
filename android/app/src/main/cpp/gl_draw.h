@@ -10,9 +10,6 @@
 #define VITA_SCREEN_W 960
 #define VITA_SCREEN_H 544
 
-// Aspect modes: how much of the picture the screen shows.
-enum { GL_MODE_NATIVE = 0, GL_MODE_16_9 = 1, GL_MODE_4_3 = 2 };
-
 typedef struct {
     float x, y;
     uint32_t colour;   // 0xAABBGGRR, as the engine's Vertex
@@ -34,8 +31,10 @@ struct vita2d_texture {
 void gl_init(void);
 // Called with a function that swaps the EGL surface (vita2d_swap_buffers uses it).
 void gl_set_swap(void (*swap)(void));
-// The screen's size in pixels and the aspect mode. Safe to call from any thread.
-void gl_set_surface(int width, int height, int mode);
+// The screen's size in pixels. Safe to call from any thread.
+void gl_set_surface(int width, int height);
+// The picture's shape (width / height); 0 means the screen's own shape.
+void gl_set_aspect(float aspect);
 
 // Stencil for masks: draw the items whose stencil == ref, then apply op to those pixels.
 // op: 0 keep, 1 increment, 2 decrement (the engine's STENCIL_* values).

@@ -24,6 +24,8 @@ int ah_save_tick(void);
 // Vita changes to the game's own scripts (e.g. no vibration option); call on each loaded file.
 void ah_patch_movie(const char *file, Movie *m);
 // The game's loading screen while a level loads, or NULL. While it is up, draw only it.
+extern int ah_native_w, ah_native_h;   // the screen at 1080 high (VIDEO OPTIONS' first entry)
+extern void (*ah_set_aspect)(float aspect);   // platform: picture shape, 0 = the screen's own
 extern char ah_data_dir[256];   // set before the game starts: where game/ and levels/ are
 extern AsMc *ah_loading;
 extern AsMc *ah_unlock_layer;   // the unlock banners, drawn over the game

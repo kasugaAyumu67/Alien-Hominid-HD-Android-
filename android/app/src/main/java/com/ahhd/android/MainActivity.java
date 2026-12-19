@@ -32,7 +32,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private SharedPreferences prefs;
     private SurfaceView surface;
     private TouchOverlay overlay;
-    private int mode;
     private boolean running;
 
     // Gamepad mapping: Android key codes to the engine's pad bits. Remapping will read these
@@ -64,7 +63,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-        mode = prefs.getInt("mode", 0);
         hideSystemUi();
         if (DataImporter.isReady(this)) showGame();
         else showImport();
@@ -137,15 +135,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         root.addView(overlay, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
 
-        Button settings = new Button(this);
-        settings.setText("Ajustes");
-        settings.setAlpha(0.6f);
-        settings.setOnClickListener(v -> showSettings());
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END);
-        lp.setMargins(0, 16, 16, 0);
-        root.addView(settings, lp);
-
         setContentView(root);
     }
 
@@ -153,12 +142,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     public void surfaceCreated(SurfaceHolder holder) {
         if (running) return;
         running = true;
-        GameBridge.nativeStart(holder.getSurface(), DataImporter.dir(this).getAbsolutePath(), mode);
+        GameBridge.nativeStart(holder.getSurface(), DataImporter.dir(this).getAbsolutePath());
     }
 
     @Override
     public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
-        GameBridge.nativeSetSurface(width, height, mode);
+        GameBridge.nativeSetSurface(width, height);
     }
 
     @Override
@@ -166,75 +155,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (!running) return;
         running = false;
         GameBridge.nativeStop();
-    }
-
-    private void showSettings() {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(48, 24, 48, 24);
-
-        RadioGroup group = new RadioGroup(this);
-        String[] names = {"Pantalla completa sin estirar (ultrawide)", "16:9", "4:3"};
-        for (int i = 0; i < names.length; i++) {
-            RadioButton rb = new RadioButton(this);
-            rb.setId(i);
-            rb.setText(names[i]);
-            group.addView(rb);
-        }
-        group.check(mode);
-        box.addView(group);
-
-        TextView opLabel = new TextView(this);
-        box.addView(opLabel);
-        SeekBar op = new SeekBar(this);
-        op.setMax(100);
-        op.setProgress(prefs.getInt("touch_opacity", 55));
-        box.addView(op);
-
-        TextView szLabel = new TextView(this);
-        box.addView(szLabel);
-        SeekBar sz = new SeekBar(this);
-        sz.setMax(150);
-        sz.setProgress(Math.max(50, prefs.getInt("touch_size", 100)));
-        box.addView(sz);
-
-        CheckBox hide = new CheckBox(this);
-        hide.setText("Ocultar los botones táctiles con mando");
-        hide.setChecked(prefs.getBoolean("hide_touch_with_gamepad", true));
-        box.addView(hide);
-
-        new AlertDialog.Builder(this)
-                .setTitle("Ajustes")
-                .setView(box)
-                .setPositiveButton("Listo", (d, w) -> {
-                    mode = group.getCheckedRadioButtonId() < 0 ? 0 : group.getCheckedRadioButtonId();
-                    prefs.edit()
-                            .putInt("mode", mode)
-                            .putInt("touch_opacity", op.getProgress())
-                            .putInt("touch_size", Math.max(50, sz.getProgress()))
-                            .putBoolean("hide_touch_with_gamepad", hide.isChecked())
-                            .apply();
-                    if (overlay != null) overlay.reloadSettings();
-                    if (surface != null && surface.getWidth() > 0) {
-                        GameBridge.nativeSetSurface(surface.getWidth(), surface.getHeight(), mode);
-                    }
-                })
-                .show();
-
-        opLabel.setText("Opacidad de los botones: " + op.getProgress() + "%");
-        szLabel.setText("Tamaño de los botones: " + Math.max(50, sz.getProgress()) + "%");
-        op.setOnSeekBarChangeListener(new SimpleSeek(v -> opLabel.setText("Opacidad de los botones: " + v + "%")));
-        sz.setOnSeekBarChangeListener(new SimpleSeek(v -> szLabel.setText("Tamaño de los botones: " + Math.max(50, v) + "%")));
-    }
-
-    // Reports the progress of a SeekBar as it moves
-    private static final class SimpleSeek implements SeekBar.OnSeekBarChangeListener {
-        interface Progress { void changed(int value); }
-        private final Progress progress;
-        SimpleSeek(Progress progress) { this.progress = progress; }
-        @Override public void onProgressChanged(SeekBar bar, int value, boolean fromUser) { progress.changed(value); }
-        @Override public void onStartTrackingTouch(SeekBar bar) {}
-        @Override public void onStopTrackingTouch(SeekBar bar) {}
     }
 
     // ---- gamepads -------------------------------------------------------------------------

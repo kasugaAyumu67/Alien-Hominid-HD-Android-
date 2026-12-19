@@ -1,5 +1,5 @@
 // JNI entry points: the engine runs on its own thread with an EGL context on the
-// SurfaceView's window. Java feeds it the pad state (touch and gamepad) and the screen mode.
+// SurfaceView's window. Java feeds it the pad state (touch and gamepad) and the surface size.
 #include <EGL/egl.h>
 #include <GLES2/gl2.h>
 #include <android/log.h>
@@ -18,6 +18,8 @@
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
 
 int ah_run(void);   // engine/ah_main.c
+extern int ah_native_w, ah_native_h;
+extern void (*ah_set_aspect)(float aspect);
 
 static ANativeWindow *g_window;
 static EGLDisplay g_dpy = EGL_NO_DISPLAY;
@@ -26,9 +28,9 @@ static EGLContext g_ctx = EGL_NO_CONTEXT;
 static pthread_t g_thread;
 static int g_thread_running;
 static char g_dir[512];
-static int g_mode = GL_MODE_NATIVE;
 
 static void swap_buffers(void) { eglSwapBuffers(g_dpy, g_surf); }
+static void set_aspect(float aspect) { gl_set_aspect(aspect); }
 
 static int egl_setup(void) {
     g_dpy = eglGetDisplay(EGL_DEFAULT_DISPLAY);
@@ -51,7 +53,10 @@ static int egl_setup(void) {
     EGLint w = 1, h = 1;
     eglQuerySurface(g_dpy, g_surf, EGL_WIDTH, &w);
     eglQuerySurface(g_dpy, g_surf, EGL_HEIGHT, &h);
-    gl_set_surface(w, h, g_mode);
+    gl_set_surface(w, h);
+    // the game's resolution list starts with the screen's own shape, at 1080 high
+    ah_native_w = h > 0 ? (int)(1080.0f * w / h + 0.5f) : 1920;
+    ah_native_h = 1080;
     return 1;
 }
 
@@ -70,6 +75,7 @@ static void *engine_thread(void *arg) {
     (void)arg;
     if (egl_setup()) {
         gl_set_swap(swap_buffers);
+        ah_set_aspect = set_aspect;
         gl_init();
         if (chdir(g_dir) != 0) LOGE("can't enter %s", g_dir);
         ah_run();   // returns when the game quits (or the Android side asks it to)
@@ -81,14 +87,13 @@ static void *engine_thread(void *arg) {
 }
 
 JNIEXPORT void JNICALL
-Java_com_ahhd_android_GameBridge_nativeStart(JNIEnv *env, jclass cls, jobject surface, jstring dir, jint mode) {
+Java_com_ahhd_android_GameBridge_nativeStart(JNIEnv *env, jclass cls, jobject surface, jstring dir) {
     (void)cls;
     if (g_thread_running) return;
     g_window = ANativeWindow_fromSurface(env, surface);
     const char *d = (*env)->GetStringUTFChars(env, dir, NULL);
     snprintf(g_dir, sizeof g_dir, "%s", d);
     (*env)->ReleaseStringUTFChars(env, dir, d);
-    g_mode = mode;
     vita_clear_quit();
     if (pthread_create(&g_thread, NULL, engine_thread, NULL) == 0) g_thread_running = 1;
 }
@@ -108,11 +113,10 @@ Java_com_ahhd_android_GameBridge_nativeStop(JNIEnv *env, jclass cls) {
 }
 
 JNIEXPORT void JNICALL
-Java_com_ahhd_android_GameBridge_nativeSetSurface(JNIEnv *env, jclass cls, jint w, jint h, jint mode) {
+Java_com_ahhd_android_GameBridge_nativeSetSurface(JNIEnv *env, jclass cls, jint w, jint h) {
     (void)env;
     (void)cls;
-    g_mode = mode;
-    gl_set_surface(w, h, mode);
+    gl_set_surface(w, h);
 }
 
 JNIEXPORT void JNICALL

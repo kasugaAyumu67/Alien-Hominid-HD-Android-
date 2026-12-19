@@ -33,9 +33,9 @@ public final class GameBridge {
 
     private GameBridge() {}
 
-    public static native void nativeStart(Surface surface, String dataDir, int mode);
+    public static native void nativeStart(Surface surface, String dataDir);
     public static native void nativeStop();
-    public static native void nativeSetSurface(int width, int height, int mode);
+    public static native void nativeSetSurface(int width, int height);
     public static native void nativeSetPad(int buttons, int lx, int ly);
 
     public static synchronized void setTouch(int bits, int lx, int ly) {
