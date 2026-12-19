@@ -883,7 +883,9 @@ static AsVal settings_build(AsVm *vm, AsVal this_, int argc, AsVal *argv) {
     if (!vm->overlay) return r;
     AsVal scope = as_objv(&vm->overlay->obj);
     // a name the movie doesn't hold may be a global (the page's GetVariable reads the scope)
-    AsVal main = scope_get(vm, scope, "main");
+    // the page's `main` is a clip inside `ws` (f_MainInputLoop reads ws.main)
+    AsVal ws = scope_get(vm, scope, "ws");
+    AsVal main = ws.t == V_OBJ ? as_get(vm, ws, as_atom(vm, "main")) : as_undef();
     AsVal add = scope_get(vm, scope, "f_AddGenericMenuItem");
     if (main.t != V_OBJ || add.t != V_OBJ) {   // not the page we know: leave it alone
         if (ah_log) {
