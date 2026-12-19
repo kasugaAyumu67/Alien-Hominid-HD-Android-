@@ -7,6 +7,8 @@
 
 #define GAME_W 848.0f   // the game's stage, in pixels
 #define GAME_H 480.0f
+#define VIEW_W 960.0f   // the Vita screen in stage pixels; the picture adds ah_view_margin per side
+extern float ah_view_margin;   // stage pixels the view shows beyond VIEW_W/2 on each side (ultrawide, set by the renderer)
 #define MAX_LAYERS 8
 
 typedef struct {

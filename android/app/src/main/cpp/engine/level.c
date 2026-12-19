@@ -270,9 +270,14 @@ void level_move(const Level *lv, Mover *mv, float dx, float dy) {
     }
 }
 
+float ah_view_margin;
+
+// The camera stops when the picture's own edge reaches the level's edge, so the view can
+// show the level's last pixels on every aspect (the picture is VIEW_W wide plus the margin).
 float level_clamp_camera_x(const Level *lv, float cam_x) {
     if (lv->edge_right <= lv->edge_left) return cam_x;
-    float lo = lv->edge_left + GAME_W / 2, hi = lv->edge_right - GAME_W / 2;
+    float half = VIEW_W / 2 + ah_view_margin;
+    float lo = lv->edge_left + half, hi = lv->edge_right - half;
     if (lo > hi) return (lv->edge_left + lv->edge_right) / 2;
     return cam_x < lo ? lo : cam_x > hi ? hi : cam_x;
 }

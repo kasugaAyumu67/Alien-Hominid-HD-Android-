@@ -1,4 +1,5 @@
 #include "gl_draw.h"
+#include "engine/level.h"
 
 #include <GLES2/gl2.h>
 #include <stdio.h>
@@ -89,6 +90,7 @@ static void compute_viewport(void) {
     float aspect = g_aspect > 0 ? g_aspect : sw / sh;
     float logical_w = VITA_SCREEN_H * aspect;
     g_offx = (logical_w - VITA_SCREEN_W) / 2.0f;
+    ah_view_margin = g_offx;   // the level's camera reads it: the view's edges reach the level's
     float scale = sw / logical_w < sh / VITA_SCREEN_H ? sw / logical_w : sh / VITA_SCREEN_H;
     int vw = (int)(logical_w * scale + 0.5f), vh = (int)(VITA_SCREEN_H * scale + 0.5f);
     g_vp[0] = ((int)sw - vw) / 2;
