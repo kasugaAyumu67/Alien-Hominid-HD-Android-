@@ -136,7 +136,22 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 FrameLayout.LayoutParams.MATCH_PARENT));
 
         setContentView(root);
+        menuHandler.postDelayed(pollMenu, 200);
     }
+
+    // The game's settings page asks for EDIT TOUCH LAYOUT and HIDE TOUCH WITH GAMEPAD through
+    // the engine; this polls those requests a few times a second and does them here.
+    private final android.os.Handler menuHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable pollMenu = new Runnable() {
+        @Override
+        public void run() {
+            boolean hide = prefs.getBoolean("hide_touch_with_gamepad", true);
+            int requests = GameBridge.nativeTakeMenuRequests(hide ? 1 : 0);
+            if ((requests & 1) != 0 && overlay != null) overlay.startEditing();
+            if ((requests & 2) != 0) prefs.edit().putBoolean("hide_touch_with_gamepad", !hide).apply();
+            menuHandler.postDelayed(this, 200);
+        }
+    };
 
     @Override
     public void surfaceCreated(SurfaceHolder holder) {
@@ -199,6 +214,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     @Override
     protected void onDestroy() {
+        menuHandler.removeCallbacks(pollMenu);
         if (running) {
             running = false;
             GameBridge.nativeStop();

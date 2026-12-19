@@ -583,6 +583,8 @@ static void skip_legal(AsVm *vm) {
     was_down = down;
 }
 
+static void install_settings_wrapper(AsVm *vm);   // the settings page's rows, see below
+
 // the menu layer (pause.pak) a script asked for with TurnMainMenuOn or the pause button
 static void open_requested_overlay(AsVm *vm) {
     if (!overlay_open) return;
@@ -621,7 +623,10 @@ const char *ah_tick(AsVm *vm) {
         run_unlocks(vm);
     }
     open_requested_overlay(vm);
-    if (vm->overlay) run_as_root(vm, &vm->overlay, !ah_paused);   // the overlay runs as its own _root
+    if (vm->overlay) {
+        install_settings_wrapper(vm);
+        run_as_root(vm, &vm->overlay, !ah_paused);   // the overlay runs as its own _root
+    }
     if (overlay_close) {
         overlay_close = 0;
         vm->overlay = NULL;
@@ -649,7 +654,10 @@ const char *ah_tick(AsVm *vm) {
     // menu's green) would show for a frame: run that frame now, before it's presented
     as_tick(vm);
     open_requested_overlay(vm);   // the main menu's PDA, which that frame turns on
-    if (vm->overlay) run_as_root(vm, &vm->overlay, 1);
+    if (vm->overlay) {
+        install_settings_wrapper(vm);
+        run_as_root(vm, &vm->overlay, 1);
+    }
     return changed;
 }
 
@@ -836,7 +844,82 @@ int ah_load_strings(const char *path) {
 
 static const char *swf_text(AsVm *vm, int n);
 
+// ---- the settings page: EDIT TOUCH LAYOUT and HIDE TOUCH WITH GAMEPAD ---------------------
+// f_BuildSettingsMenu builds the page; once it has, two rows are added with the game's own
+// f_AddGenericMenuItem (same arguments as its rows), and their select handlers are native.
+// The handlers only ask the front end to act (ah_take_menu_requests, polled each frame):
+// the touch editor opens, or the hide-touch setting flips. The front end stores the setting.
+#define TXT_EDIT_TOUCH 9101
+#define TXT_HIDE_TOUCH 9102
+static AsVal settings_orig;               // f_BuildSettingsMenu as the overlay defined it
+static AsMc *settings_wrapped_for;        // the overlay the wrapper is installed on
+static volatile int req_edit_touch, req_toggle_hide;
+static int hide_touch_now;                // the front end's setting, from the last poll
+
+static AsVal on_edit_touch(AsVm *vm, AsVal this_, int argc, AsVal *argv) {
+    (void)vm; (void)this_; (void)argc; (void)argv;
+    req_edit_touch = 1;
+    return as_undef();
+}
+
+static AsVal on_toggle_hide(AsVm *vm, AsVal this_, int argc, AsVal *argv) {
+    (void)vm; (void)this_; (void)argc; (void)argv;
+    req_toggle_hide = 1;
+    return as_undef();
+}
+
+static AsVal settings_build(AsVm *vm, AsVal this_, int argc, AsVal *argv) {
+    AsVal r = as_call(vm, settings_orig, this_, argc, argv);
+    if (this_.t != V_OBJ) return r;
+    AsVal main = as_get(vm, this_, as_atom(vm, "main"));
+    AsVal add = as_get(vm, this_, as_atom(vm, "f_AddGenericMenuItem"));
+    if (main.t != V_OBJ || add.t != V_OBJ) return r;   // not the page we know: leave it alone
+    int n = (int)as_tonum(vm, as_get(vm, main, as_atom(vm, "numitems")));
+    AsVal args[5];
+    args[0] = as_strv(as_atom(vm, "menuitem1"));
+    args[2] = as_undef();
+    args[4] = as_num(n + 2);
+    args[1] = as_num(TXT_EDIT_TOUCH);
+    args[3] = as_num(n + 1);
+    AsVal row = as_call(vm, add, this_, 5, args);
+    if (row.t == V_OBJ)
+        as_set(vm, row, as_atom(vm, "fp_Select"), as_get(vm, as_objv(vm->global), as_atom(vm, "__ah_on_edit_touch")));
+    args[1] = as_num(TXT_HIDE_TOUCH);
+    args[3] = as_num(n + 2);
+    row = as_call(vm, add, this_, 5, args);
+    if (row.t == V_OBJ)
+        as_set(vm, row, as_atom(vm, "fp_Select"), as_get(vm, as_objv(vm->global), as_atom(vm, "__ah_on_toggle_hide")));
+    as_set(vm, main, as_atom(vm, "numitems"), as_num(n + 2));
+    return r;
+}
+
+// Once per overlay: swap f_BuildSettingsMenu for settings_build. Tries again each frame
+// until the movie has defined the function.
+static void install_settings_wrapper(AsVm *vm) {
+    AsMc *ov = vm->overlay;
+    if (!ov || settings_wrapped_for == ov) return;
+    AsVal self = as_objv(&ov->obj);
+    AsVal f = as_get(vm, self, as_atom(vm, "f_BuildSettingsMenu"));
+    if (f.t != V_OBJ) return;
+    settings_orig = f;
+    as_set(vm, as_objv(vm->global), as_atom(vm, "__ah_settings_orig"), f);   // kept alive
+    as_set(vm, self, as_atom(vm, "f_BuildSettingsMenu"),
+           as_get(vm, as_objv(vm->global), as_atom(vm, "__ah_settings_build")));
+    settings_wrapped_for = ov;
+}
+
+// Polled by the front end each frame. hide_now: the current hide-touch setting, shown in the
+// row's text. Returns bit 1 when EDIT TOUCH LAYOUT was picked, bit 2 when HIDE TOUCH was.
+int ah_take_menu_requests(int hide_now) {
+    hide_touch_now = hide_now;
+    int r = (req_edit_touch ? 1 : 0) | (req_toggle_hide ? 2 : 0);
+    req_edit_touch = req_toggle_hide = 0;
+    return r;
+}
+
 static const char *text_for_number(AsVm *vm, int n) {
+    if (n == TXT_EDIT_TOUCH) return "EDIT TOUCH LAYOUT";
+    if (n == TXT_HIDE_TOUCH) return hide_touch_now ? "HIDE TOUCH WITH GAMEPAD: ON" : "HIDE TOUCH WITH GAMEPAD: OFF";
     const char *s = swf_text(vm, n);
     if ((!s || !strcmp(s, "NO TEXT FOUND")) && n > 0 && n <= ndct && n < MAX_TEXT) return dct[n];
     return s;
@@ -1266,6 +1349,9 @@ void ah_host_init(AsVm *vm) {
     as_pin(vm, "console_version", as_bool(1), NULL);
     as_def_fn(vm, g, "Get480Mode", ret_false);
     as_def_fn(vm, g, "GetInputBinding", GetInputBinding);
+    as_def_fn(vm, g, "__ah_on_edit_touch", on_edit_touch);      // the settings rows' handlers
+    as_def_fn(vm, g, "__ah_on_toggle_hide", on_toggle_hide);
+    as_def_fn(vm, g, "__ah_settings_build", settings_build);
     as_def_fn(vm, g, "GetTextLocalizationScale", ret_hundred);          // 16:9 output
     as_def_fn(vm, g, "GetPlatformType", get_platform_type);
     as_def_fn(vm, g, "MEMCARD_Seek", memcard_seek);

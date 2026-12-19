@@ -18,6 +18,7 @@
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
 
 int ah_run(void);   // engine/ah_main.c
+int ah_take_menu_requests(int hide_now);   // engine/ah_host.c: the settings page's two rows
 extern int ah_native_w, ah_native_h;
 extern void (*ah_set_aspect)(float aspect);
 
@@ -124,4 +125,11 @@ Java_com_ahhd_android_GameBridge_nativeSetPad(JNIEnv *env, jclass cls, jint butt
     (void)env;
     (void)cls;
     vita_input_set((uint32_t)buttons, lx, ly);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_ahhd_android_GameBridge_nativeTakeMenuRequests(JNIEnv *env, jclass cls, jint hideNow) {
+    (void)env;
+    (void)cls;
+    return ah_take_menu_requests(hideNow);
 }

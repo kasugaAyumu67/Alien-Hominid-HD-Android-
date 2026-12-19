@@ -37,6 +37,9 @@ public final class GameBridge {
     public static native void nativeStop();
     public static native void nativeSetSurface(int width, int height);
     public static native void nativeSetPad(int buttons, int lx, int ly);
+    // The settings page's requests since the last call: bit 1 edit the touch layout, bit 2
+    // flip hide-touch. hideNow is the current setting (the page's text shows it).
+    public static native int nativeTakeMenuRequests(int hideNow);
 
     public static synchronized void setTouch(int bits, int lx, int ly) {
         touchBits = bits;

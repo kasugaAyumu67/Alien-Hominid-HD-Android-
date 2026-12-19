@@ -33,6 +33,11 @@ extern int ah_paused;
 int ah_port_active(AsVm *vm, int port);   // g_bPort<n>Active for a 0-based port: 1/0, or -1 never set
 int ah_in_level(void);   // a story level or challenge is running (START pauses, SELECT is its start key)
 
+// The settings page's two rows (EDIT TOUCH LAYOUT, HIDE TOUCH WITH GAMEPAD). Polled each frame
+// by the front end: hide_now is the current setting; bit 1 = edit the touch layout, bit 2 =
+// flip hide-touch. See ah_host.c.
+int ah_take_menu_requests(int hide_now);
+
 // KEY BINDINGS (gamepad). The combat actions, in this order: jump, shoot, grenade, interact,
 // roll_left, roll_right. Each holds the pad button bit that drives it (0 = unbound); the pad
 // mapping in ah_main.c reads these. Defaults are the Vita's (ah_default_pad).
