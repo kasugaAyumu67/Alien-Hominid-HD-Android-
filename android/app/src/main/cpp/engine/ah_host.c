@@ -927,6 +927,21 @@ static AsVal settings_build(AsVm *vm, AsVal this_, int argc, AsVal *argv) {
     row = as_call(vm, add, scope, 5, args);
     if (row.t == V_OBJ)
         as_set(vm, row, as_atom(vm, "fp_Select"), as_get(vm, as_objv(vm->global), as_atom(vm, "__ah_on_save_log")));
+    // The game spaces rows by their count when each is made, so the menu's own rows keep the
+    // spacing of the count they had. Place every row again for the new total (same formula).
+    AsVal calc = scope_get(vm, scope, "f_CalcScreenPos");
+    AsMc *menu = main.o->type == OBJ_MC ? (AsMc *)main.o : NULL;
+    if (menu && calc.t == V_OBJ) {
+        for (int d = 0; d < menu->ndisp; d++) {
+            AsDisp *x = &menu->disp[d];
+            if (x->kind != DISP_MC || !x->mc) continue;
+            AsVal item = as_objv(&x->mc->obj);
+            AsVal num = as_get(vm, item, as_atom(vm, "itemnumber"));
+            if (num.t != V_NUM) continue;
+            AsVal a[2] = { num, as_num(n + 3) };
+            as_set(vm, item, as_atom(vm, "_y"), as_call(vm, calc, scope, 2, a));
+        }
+    }
     as_set(vm, main, as_atom(vm, "numitems"), as_num(n + 3));
     return r;
 }
