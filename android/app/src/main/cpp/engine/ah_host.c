@@ -911,22 +911,29 @@ static AsVal settings_build(AsVm *vm, AsVal this_, int argc, AsVal *argv) {
     args[0] = as_strv(as_atom(vm, "menuitem1"));
     args[2] = as_undef();
     args[4] = as_num(n + 2);
-    args[1] = as_num(TXT_EDIT_TOUCH);
-    args[3] = as_num(n + 1);
-    AsVal row = as_call(vm, add, scope, 5, args);
-    if (row.t == V_OBJ)
-        as_set(vm, row, as_atom(vm, "fp_Select"), as_get(vm, as_objv(vm->global), as_atom(vm, "__ah_on_edit_touch")));
-    args[1] = as_num(TXT_HIDE_TOUCH);
-    args[3] = as_num(n + 2);
-    row = as_call(vm, add, scope, 5, args);
-    if (row.t == V_OBJ)
-        as_set(vm, row, as_atom(vm, "fp_Select"), as_get(vm, as_objv(vm->global), as_atom(vm, "__ah_on_toggle_hide")));
-    args[1] = as_num(TXT_SAVE_LOG);
-    args[3] = as_num(n + 3);
-    args[4] = as_num(n + 3);
-    row = as_call(vm, add, scope, 5, args);
-    if (row.t == V_OBJ)
-        as_set(vm, row, as_atom(vm, "fp_Select"), as_get(vm, as_objv(vm->global), as_atom(vm, "__ah_on_save_log")));
+    // The three new rows as one group in the middle of the page: the game's own two-row range
+    // gives the centre and the spacing, so the group sits where the page's rows sit.
+    static const int ids[3] = { TXT_EDIT_TOUCH, TXT_HIDE_TOUCH, TXT_SAVE_LOG };
+    static const char *handlers[3] = { "__ah_on_edit_touch", "__ah_on_toggle_hide", "__ah_on_save_log" };
+    AsVal rows[3];
+    for (int k = 0; k < 3; k++) {
+        args[1] = as_num(ids[k]);
+        args[3] = as_num(n + 1 + k);
+        args[4] = as_num(n + 3);
+        rows[k] = as_call(vm, add, scope, 5, args);
+        if (rows[k].t == V_OBJ)
+            as_set(vm, rows[k], as_atom(vm, "fp_Select"), as_get(vm, as_objv(vm->global), as_atom(vm, handlers[k])));
+    }
+    AsVal calc = scope_get(vm, scope, "f_CalcScreenPos");
+    if (calc.t == V_OBJ) {
+        AsVal a1[2] = { as_num(1), as_num(2) }, a2[2] = { as_num(2), as_num(2) };
+        double top = as_tonum(vm, as_call(vm, calc, scope, 2, a1));
+        double bottom = as_tonum(vm, as_call(vm, calc, scope, 2, a2));
+        double centre = (top + bottom) / 2, step = (bottom - top) / 2;
+        for (int k = 0; k < 3; k++)
+            if (rows[k].t == V_OBJ)
+                as_set(vm, rows[k], as_atom(vm, "_y"), as_num(centre + (k - 1) * step));
+    }
     as_set(vm, main, as_atom(vm, "numitems"), as_num(n + 3));
     return r;
 }
