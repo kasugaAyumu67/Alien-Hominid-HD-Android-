@@ -234,6 +234,8 @@ void as_forget_movie(const Movie *m);   // before freeing a movie
 static inline AsVal as_undef(void) { AsVal v; v.t = V_UNDEF; v.n = 0; return v; }
 static inline AsVal as_null(void) { AsVal v; v.t = V_NULL; v.n = 0; return v; }
 static inline AsVal as_bool(int b) { AsVal v; v.t = V_BOOL; v.n = 0; v.b = b != 0; return v; }
+// Host hook: may change a number a script assigns to a named variable (ultrawide `screen`).
+extern double (*as_var_hook)(const char *name, double v);
 static inline AsVal as_num(double n) { AsVal v; v.t = V_NUM; v.n = n; return v; }
 static inline AsVal as_strv(AsStr *s) { AsVal v; v.t = V_STR; v.n = 0; v.s = s; return v; }
 static inline AsVal as_objv(AsObj *o) { AsVal v; v.n = 0; if (o) { v.t = V_OBJ; v.o = o; } else v.t = V_NULL; return v; }

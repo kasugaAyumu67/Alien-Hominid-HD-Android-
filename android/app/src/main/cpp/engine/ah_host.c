@@ -3,6 +3,7 @@
 // the scripts take the plain single-player path.
 #include "ah_host.h"
 #include "level.h"
+static int screen_in_level;   // set by ah_tick while a level is running (see screen_width_hook)
 #include "cc_host.h"
 #include "cc_buttons.h"
 
@@ -620,10 +621,7 @@ const char *ah_tick(AsVm *vm) {
         return NULL;
     }
     if (!ah_paused) {
-        // A level's edge checks use its `screen` (848 px in widescreen, whatever the window):
-        // give it the picture's real width, so the walls sit at the screen's edges.
-        if (vm->root && as_tobool(vm, cc_flash_global(vm, "g_bLevelLoaded")))
-            as_set(vm, as_objv(&vm->root->obj), as_atom(vm, "screen"), as_num(VIEW_W + 2 * ah_view_margin));
+        screen_in_level = vm->root && as_tobool(vm, cc_flash_global(vm, "g_bLevelLoaded"));
         as_tick(vm);
         run_unlocks(vm);
     }
@@ -1365,7 +1363,16 @@ static AsVal ChangeVideoSettings(AsVm *vm, AsVal this_, int argc, AsVal *argv) {
     return as_undef();
 }
 
+// The level script assigns its own `screen` width (848 px in widescreen, 640/720 otherwise) and
+// uses it for its walls and for what it draws. On ultrawide the picture is wider than that:
+// add the extra width per side, so both follow the real picture. At 16:9 the margin is 0.
+static double screen_width_hook(const char *name, double v) {
+    (void)name;
+    return screen_in_level ? v + 2 * ah_view_margin : v;
+}
+
 void ah_host_init(AsVm *vm) {
+    as_var_hook = screen_width_hook;
     load_video();
     bindings_load();
     AsObj *g = vm->global;

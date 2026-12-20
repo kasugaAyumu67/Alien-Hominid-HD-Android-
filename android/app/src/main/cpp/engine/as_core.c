@@ -667,7 +667,11 @@ static AsVal get_variable(AsVm *vm, Ctx *c, AsStr *name) {
     return as_undef();
 }
 
+double (*as_var_hook)(const char *name, double v);
+
 static void set_variable(AsVm *vm, Ctx *c, AsStr *name, AsVal val) {
+    if (as_var_hook && val.t == V_NUM && name && !strcmp(name->s, "screen"))
+        val = as_num(as_var_hook("screen", val.n));
     if (has_path_chars(name)) {
         // "a.b.c" or "/a/b:c": resolve the owner, then set the last part
         const char *s = name->s;
