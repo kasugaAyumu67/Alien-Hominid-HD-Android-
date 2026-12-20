@@ -854,14 +854,21 @@ static const char *swf_text(AsVm *vm, int n);
 // the touch editor opens, or the hide-touch setting flips. The front end stores the setting.
 #define TXT_EDIT_TOUCH 9101
 #define TXT_HIDE_TOUCH 9102
+#define TXT_SAVE_LOG 9103
 static AsVal settings_orig;               // f_BuildSettingsMenu as the overlay defined it
 static AsMc *settings_wrapped_for;        // the overlay the wrapper is installed on
-static volatile int req_edit_touch, req_toggle_hide;
+static volatile int req_edit_touch, req_toggle_hide, req_save_log;
 static int hide_touch_now;                // the front end's setting, from the last poll
 
 static AsVal on_edit_touch(AsVm *vm, AsVal this_, int argc, AsVal *argv) {
     (void)vm; (void)this_; (void)argc; (void)argv;
     req_edit_touch = 1;
+    return as_undef();
+}
+
+static AsVal on_save_log(AsVm *vm, AsVal this_, int argc, AsVal *argv) {
+    (void)vm; (void)this_; (void)argc; (void)argv;
+    req_save_log = 1;
     return as_undef();
 }
 
@@ -914,7 +921,13 @@ static AsVal settings_build(AsVm *vm, AsVal this_, int argc, AsVal *argv) {
     row = as_call(vm, add, scope, 5, args);
     if (row.t == V_OBJ)
         as_set(vm, row, as_atom(vm, "fp_Select"), as_get(vm, as_objv(vm->global), as_atom(vm, "__ah_on_toggle_hide")));
-    as_set(vm, main, as_atom(vm, "numitems"), as_num(n + 2));
+    args[1] = as_num(TXT_SAVE_LOG);
+    args[3] = as_num(n + 3);
+    args[4] = as_num(n + 3);
+    row = as_call(vm, add, scope, 5, args);
+    if (row.t == V_OBJ)
+        as_set(vm, row, as_atom(vm, "fp_Select"), as_get(vm, as_objv(vm->global), as_atom(vm, "__ah_on_save_log")));
+    as_set(vm, main, as_atom(vm, "numitems"), as_num(n + 3));
     return r;
 }
 
@@ -938,13 +951,14 @@ static void install_settings_wrapper(AsVm *vm) {
 // row's text. Returns bit 1 when EDIT TOUCH LAYOUT was picked, bit 2 when HIDE TOUCH was.
 int ah_take_menu_requests(int hide_now) {
     hide_touch_now = hide_now;
-    int r = (req_edit_touch ? 1 : 0) | (req_toggle_hide ? 2 : 0);
-    req_edit_touch = req_toggle_hide = 0;
+    int r = (req_edit_touch ? 1 : 0) | (req_toggle_hide ? 2 : 0) | (req_save_log ? 4 : 0);
+    req_edit_touch = req_toggle_hide = req_save_log = 0;
     return r;
 }
 
 static const char *text_for_number(AsVm *vm, int n) {
     if (n == TXT_EDIT_TOUCH) return "EDIT TOUCH LAYOUT";
+    if (n == TXT_SAVE_LOG) return "SAVE LOG TO DOWNLOADS";
     if (n == TXT_HIDE_TOUCH) return hide_touch_now ? "HIDE TOUCH WITH GAMEPAD: ON" : "HIDE TOUCH WITH GAMEPAD: OFF";
     const char *s = swf_text(vm, n);
     if ((!s || !strcmp(s, "NO TEXT FOUND")) && n > 0 && n <= ndct && n < MAX_TEXT) return dct[n];
@@ -1394,6 +1408,7 @@ void ah_host_init(AsVm *vm) {
     as_def_fn(vm, g, "GetInputBinding", GetInputBinding);
     as_def_fn(vm, g, "__ah_on_edit_touch", on_edit_touch);      // the settings rows' handlers
     as_def_fn(vm, g, "__ah_on_toggle_hide", on_toggle_hide);
+    as_def_fn(vm, g, "__ah_on_save_log", on_save_log);
     as_def_fn(vm, g, "__ah_settings_build", settings_build);
     as_def_fn(vm, g, "GetTextLocalizationScale", ret_hundred);          // 16:9 output
     as_def_fn(vm, g, "GetPlatformType", get_platform_type);

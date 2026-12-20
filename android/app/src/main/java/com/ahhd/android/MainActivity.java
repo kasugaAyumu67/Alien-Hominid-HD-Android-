@@ -182,6 +182,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             int requests = GameBridge.nativeTakeMenuRequests(hide ? 1 : 0);
             if ((requests & 1) != 0 && overlay != null) overlay.startEditing();
             if ((requests & 2) != 0) prefs.edit().putBoolean("hide_touch_with_gamepad", !hide).apply();
+            if ((requests & 4) != 0) openLogFile();   // SAVE LOG: a new log file, named in a toast
             menuHandler.postDelayed(this, 200);
         }
     };
