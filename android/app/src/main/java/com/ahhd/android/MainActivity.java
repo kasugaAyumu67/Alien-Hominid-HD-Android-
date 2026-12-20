@@ -185,7 +185,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if ((requests & 1) != 0 && overlay != null) overlay.startEditing();
             if ((requests & 2) != 0) prefs.edit().putBoolean("hide_touch_with_gamepad", !hide).apply();
             if ((requests & 4) != 0 && logName != null)   // SAVE LOG: the session's log already is in Downloads
-                Toast.makeText(this, "Log: " + logName + " (Descargas)", Toast.LENGTH_LONG).show();
+                Toast.makeText(MainActivity.this, "Log: " + logName + " (Descargas)", Toast.LENGTH_LONG).show();
             menuHandler.postDelayed(this, 200);
         }
     };
