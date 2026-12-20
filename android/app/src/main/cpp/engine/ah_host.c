@@ -1383,14 +1383,18 @@ static AsVal ChangeVideoSettings(AsVm *vm, AsVal this_, int argc, AsVal *argv) {
 static double screen_width_hook(const char *name, double v) {
     (void)name;
     if (!screen_in_level) return v;
-    static double last_v = -1, last_m = -1;   // diagnostic: log only when the script's value or the margin changes
-    if (v != last_v || ah_view_margin != last_m) {
+    // The script reads its own `screen` back and sets it again: a value we already widened is kept as is.
+    static double last_out = -1, last_v = -1, last_m = -1;
+    if (v == last_out) return v;
+    double out = v + 2 * ah_view_margin;
+    if (v != last_v || ah_view_margin != last_m) {   // diagnostic: one line per change
         last_v = v; last_m = ah_view_margin;
         char line[160];
-        snprintf(line, sizeof line, "screen: script set %g, margin %g, widened to %g", v, ah_view_margin, v + 2 * ah_view_margin);
+        snprintf(line, sizeof line, "screen: script set %g, margin %g, widened to %g", v, ah_view_margin, out);
         if (ah_log) ah_log(line);
     }
-    return v + 2 * ah_view_margin;
+    last_out = out;
+    return out;
 }
 
 void ah_host_init(AsVm *vm) {

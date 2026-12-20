@@ -71,6 +71,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     // The engine's log lines go to a new file per session: ahhd-log-<date>.txt in Downloads
     // (MediaStore, Android 10+) or the app's own files folder on older versions.
+    private String logName;   // this session's log file, shown by SAVE LOG
     private void openLogFile() {
         try {
             String name = "ahhd-log-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US)
@@ -93,6 +94,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                         | android.os.ParcelFileDescriptor.MODE_WRITE_ONLY | android.os.ParcelFileDescriptor.MODE_TRUNCATE);
             }
             if (pfd != null) GameBridge.nativeSetLogFd(pfd.detachFd());
+            logName = name;
             Toast.makeText(this, "Log: " + name + (android.os.Build.VERSION.SDK_INT >= 29 ? " (Descargas)"
                     : " (carpeta de la app)"), Toast.LENGTH_LONG).show();
         } catch (Exception e) {
@@ -182,7 +184,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             int requests = GameBridge.nativeTakeMenuRequests(hide ? 1 : 0);
             if ((requests & 1) != 0 && overlay != null) overlay.startEditing();
             if ((requests & 2) != 0) prefs.edit().putBoolean("hide_touch_with_gamepad", !hide).apply();
-            if ((requests & 4) != 0) openLogFile();   // SAVE LOG: a new log file, named in a toast
+            if ((requests & 4) != 0 && logName != null)   // SAVE LOG: the session's log already is in Downloads
+                Toast.makeText(this, "Log: " + logName + " (Descargas)", Toast.LENGTH_LONG).show();
             menuHandler.postDelayed(this, 200);
         }
     };
