@@ -1368,7 +1368,15 @@ static AsVal ChangeVideoSettings(AsVm *vm, AsVal this_, int argc, AsVal *argv) {
 // add the extra width per side, so both follow the real picture. At 16:9 the margin is 0.
 static double screen_width_hook(const char *name, double v) {
     (void)name;
-    return screen_in_level ? v + 2 * ah_view_margin : v;
+    if (!screen_in_level) return v;
+    static double last_v = -1, last_m = -1;   // diagnostic: log only when the script's value or the margin changes
+    if (v != last_v || ah_view_margin != last_m) {
+        last_v = v; last_m = ah_view_margin;
+        char line[160];
+        snprintf(line, sizeof line, "screen: script set %g, margin %g, widened to %g", v, ah_view_margin, v + 2 * ah_view_margin);
+        if (ah_log) ah_log(line);
+    }
+    return v + 2 * ah_view_margin;
 }
 
 void ah_host_init(AsVm *vm) {
