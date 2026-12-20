@@ -2,6 +2,7 @@
 // (LEVEL11 disassembly, 2026-11-03); unknown ones are stubs that return what makes
 // the scripts take the plain single-player path.
 #include "ah_host.h"
+#include "level.h"
 #include "cc_host.h"
 #include "cc_buttons.h"
 
@@ -619,6 +620,10 @@ const char *ah_tick(AsVm *vm) {
         return NULL;
     }
     if (!ah_paused) {
+        // A level's edge checks use its `screen` (848 px in widescreen, whatever the window):
+        // give it the picture's real width, so the walls sit at the screen's edges.
+        if (vm->root && as_tobool(vm, cc_flash_global(vm, "g_bLevelLoaded")))
+            as_set(vm, as_objv(&vm->root->obj), as_atom(vm, "screen"), as_num(VIEW_W + 2 * ah_view_margin));
         as_tick(vm);
         run_unlocks(vm);
     }
